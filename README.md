@@ -2,8 +2,8 @@
 
 A simple [dora-rs](https://dora-rs.ai/) node that lets you teleoperate OpenArm
 joints with on-screen sliders. Designed as a friendly first node — pure Python
-with `tkinter` (ships with Python, works on macOS once Tk is installed), no
-GPU, no VR headset, no IK.
+with [Dear PyGui](https://github.com/hoffstadt/DearPyGui) (pip-only, no system
+Tk or brew required), no GPU, no VR headset, no IK.
 
 ## What it does
 
@@ -22,14 +22,6 @@ GPU, no VR headset, no IK.
 | output    | `status`         | string         |
 | output    | `position_right` | `float32[8]`   |
 | output    | `position_left`  | `float32[8]`   |
-
-## macOS note
-
-Homebrew's `python@3.11` does not ship Tk. Install it once with:
-
-```sh
-brew install python-tk@3.11
-```
 
 ## License
 

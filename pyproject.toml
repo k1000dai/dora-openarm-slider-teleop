@@ -16,13 +16,14 @@
 name = "dora-openarm-slider-teleop"
 version = "0.1.0"
 authors = [{ name = "Enactic, Inc." }]
-description = "Simple tkinter slider node to teleoperate OpenArm joints (great as a first dora-rs node)"
+description = "Simple Dear PyGui slider node to teleoperate OpenArm joints (great as a first dora-rs node)"
 license = { text = "Apache-2.0" }
 readme = "README.md"
 requires-python = ">=3.10"
 
 dependencies = [
     "dora-rs >= 0.5.0",
+    "dearpygui >= 1.11",
     "numpy",
     "pyarrow",
 ]

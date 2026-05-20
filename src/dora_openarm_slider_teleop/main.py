@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tkinter slider node: drives left and right OpenArm joint targets.
+"""Dear PyGui slider node: drives left and right OpenArm joint targets.
 
 Outputs (per `tick`):
   - position_right : float32[8]  (joint1..joint7 + gripper)
@@ -21,9 +21,9 @@ Outputs (per `tick`):
 
 import math
 import threading
-import tkinter as tk
 from dataclasses import dataclass
 
+import dearpygui.dearpygui as dpg
 import dora
 import numpy as np
 import pyarrow as pa
@@ -66,47 +66,47 @@ JOINT_SPECS: dict[str, list[JointSpec]] = {
 }
 
 
-def _build_ui(state: dict, lock: threading.Lock) -> tk.Tk:
-    root = tk.Tk()
-    root.title("OpenArm keyboard slider teleop")
-
-    def make_arm_column(parent: tk.Widget, side: str, col: int) -> None:
-        frame = tk.LabelFrame(parent, text=f"{side} arm", padx=8, pady=8)
-        frame.grid(row=0, column=col, padx=8, pady=8, sticky="n")
-
-        def on_change(value, idx, side=side):
-            with lock:
-                state[side][idx] = float(value)
-
-        for i, spec in enumerate(JOINT_SPECS[side]):
-            tk.Label(frame, text=spec.name).grid(row=i, column=0, sticky="e")
-            scale = tk.Scale(
-                frame,
-                from_=spec.lo,
-                to=spec.hi,
-                resolution=0.01,
-                orient=tk.HORIZONTAL,
-                length=280,
-                command=lambda v, idx=i: on_change(v, idx),
-            )
-            scale.set(spec.home)
-            scale.grid(row=i, column=1, padx=4, pady=2)
-
-    make_arm_column(root, "right", col=0)
-    make_arm_column(root, "left", col=1)
-    return root
-
-
 def _initial_state() -> dict[str, list[float]]:
     return {side: [s.home for s in specs] for side, specs in JOINT_SPECS.items()}
 
 
-def _dora_loop(state: dict, lock: threading.Lock, stop: threading.Event) -> None:
+def _build_ui(state: dict, lock: threading.Lock) -> None:
+    dpg.create_context()
+
+    def make_callback(side: str, idx: int):
+        def _cb(_sender, app_data, _user_data):
+            with lock:
+                state[side][idx] = float(app_data)
+        return _cb
+
+    with dpg.window(tag="primary", label="OpenArm keyboard slider teleop"):
+        with dpg.group(horizontal=True):
+            for side in ("left", "right"):
+                with dpg.child_window(width=340, height=440):
+                    dpg.add_text(f"{side} arm")
+                    dpg.add_separator()
+                    for i, spec in enumerate(JOINT_SPECS[side]):
+                        dpg.add_slider_float(
+                            label=spec.name,
+                            min_value=spec.lo,
+                            max_value=spec.hi,
+                            default_value=spec.home,
+                            width=240,
+                            callback=make_callback(side, i),
+                        )
+
+    dpg.create_viewport(title="OpenArm slider teleop", width=720, height=500)
+    dpg.setup_dearpygui()
+    dpg.show_viewport()
+    dpg.set_primary_window("primary", True)
+
+
+def _dora_loop(state: dict, lock: threading.Lock) -> None:
     node = dora.Node()
     node.send_output("status", pa.array(["ready"]))
 
     for event in node:
-        if stop.is_set():
+        if event["type"] == "STOP":
             break
         if event["type"] != "INPUT" or event["id"] != "tick":
             continue
@@ -120,21 +120,17 @@ def _dora_loop(state: dict, lock: threading.Lock, stop: threading.Event) -> None
 
 
 def main() -> None:
-    """Run tkinter on the main thread and dora in a worker thread."""
+    """Run Dear PyGui on the main thread and dora in a worker thread."""
     state = _initial_state()
     lock = threading.Lock()
-    stop = threading.Event()
 
-    worker = threading.Thread(
-        target=_dora_loop, args=(state, lock, stop), daemon=True
-    )
+    _build_ui(state, lock)
+
+    worker = threading.Thread(target=_dora_loop, args=(state, lock), daemon=True)
     worker.start()
 
-    root = _build_ui(state, lock)
-    try:
-        root.mainloop()
-    finally:
-        stop.set()
+    dpg.start_dearpygui()
+    dpg.destroy_context()
 
 
 if __name__ == "__main__":
